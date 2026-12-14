@@ -1,0 +1,39 @@
+name: Build PSP-TOOLS APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Распаковать ZIP с проектом (если он есть в репозитории)
+        run: |
+          if ls *.zip >/dev/null 2>&1; then
+            mkdir -p work
+            unzip -q -o "$(ls *.zip | head -n1)" -d work
+            S=$(find work -name settings.gradle.kts -not -path "*/__MACOSX/*" | head -n1)
+            echo "PROJECT_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+          else
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Сборка APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PSP-TOOLS-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk 
